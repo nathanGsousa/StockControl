@@ -428,6 +428,43 @@ export interface CsvImportPreviewRow {
   reason: string | null;
 }
 
+export type ImportEntityType = 'financeiro' | 'produtos' | 'fornecedores';
+
+export interface ProductImportPreviewRow {
+  row_number: number;
+  sku: string;
+  barcode: string | null;
+  name: string;
+  description: string | null;
+  category_name: string;
+  supplier_name: string | null;
+  tax_rule_name: string;
+  unit_type: UnitType;
+  allows_fraction: boolean;
+  has_expiry: boolean;
+  cost_price_cents: number;
+  sale_price_cents: number;
+  min_stock_milli: number;
+  lot_code: string | null;
+  lot_expiry_date: string | null;
+  lot_qty_milli: number;
+  lot_unit_cost_cents: number;
+  action_type: 'create_product' | 'add_lot_existing';
+  status: 'valido' | 'duplicado' | 'erro';
+  reason: string | null;
+}
+
+export interface SupplierImportPreviewRow {
+  row_number: number;
+  name: string;
+  document: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  status: 'valido' | 'duplicado' | 'erro';
+  reason: string | null;
+}
+
 export interface AuditLog {
   id: number;
   company_id: number | null;

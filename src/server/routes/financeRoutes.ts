@@ -20,11 +20,13 @@ import {
   settleReceivable,
 } from '../services/financeService.ts';
 import {
+  buildImportTemplate,
   commitCsvImport,
   ingestExternalSaleByApiKey,
   listImportHistory,
   previewCsvImport,
 } from '../services/importService.ts';
+import type { ImportEntityType } from '../../shared/types.ts';
 import { logAudit } from '../services/auditService.ts';
 import { addDaysIsoDate, formatCurrency, formatDateBR, todayIsoDate } from '../../shared/formatters.ts';
 import { PERMISSIONS } from '../../shared/permissions.ts';
@@ -52,7 +54,7 @@ financeRouter.post('/integrations/external-sales', (req, res) => {
   }
 });
 
-financeRouter.use(['/dashboard', '/finance', '/taxes', '/reports'], requireAuth);
+financeRouter.use(['/dashboard', '/finance', '/taxes', '/reports', '/import'], requireAuth);
 
 function resolvePeriod(query: Record<string, unknown>): { startDate: string; endDate: string } {
   const today = todayIsoDate();
@@ -163,12 +165,18 @@ financeRouter.post('/finance/external-sales', requirePermission(PERMISSIONS.FINA
 financeRouter.post('/finance/import/preview', requirePermission(PERMISSIONS.FINANCE_IMPORT), (req: AuthenticatedRequest, res) => {
   try {
     const db = getDb();
-    const { csv_text } = req.body || {};
-    if (typeof csv_text !== 'string') {
-      res.status(400).json({ error: 'Envie o conteúdo do arquivo CSV para pré-visualização.' });
+    const { csv_text, file_base64, filename } = req.body || {};
+    if (typeof csv_text !== 'string' && typeof file_base64 !== 'string') {
+      res.status(400).json({ error: 'Envie um arquivo CSV/XLSX ou texto CSV para pré-visualização.' });
       return;
     }
-    res.json(previewCsvImport(db, req.companyId!, csv_text));
+    res.json(
+      previewCsvImport(db, req.companyId!, {
+        csv_text: typeof csv_text === 'string' ? csv_text : undefined,
+        file_base64: typeof file_base64 === 'string' ? file_base64 : undefined,
+        filename: typeof filename === 'string' ? filename : undefined,
+      }),
+    );
   } catch (err) {
     const status = err instanceof BusinessError ? err.status : 400;
     res.status(status).json({ error: (err as Error).message });
@@ -178,15 +186,16 @@ financeRouter.post('/finance/import/preview', requirePermission(PERMISSIONS.FINA
 financeRouter.post('/finance/import/commit', requirePermission(PERMISSIONS.FINANCE_IMPORT), (req: AuthenticatedRequest, res) => {
   try {
     const db = getDb();
-    const { filename, source_system, csv_text } = req.body || {};
-    if (typeof csv_text !== 'string') {
-      res.status(400).json({ error: 'Envie o conteúdo do arquivo CSV para importação.' });
+    const { filename, source_system, csv_text, file_base64 } = req.body || {};
+    if (typeof csv_text !== 'string' && typeof file_base64 !== 'string') {
+      res.status(400).json({ error: 'Envie um arquivo CSV/XLSX ou texto CSV para importação.' });
       return;
     }
     const result = commitCsvImport(db, req.user!, {
       filename: typeof filename === 'string' ? filename : 'importacao.csv',
-      source_system: typeof source_system === 'string' ? source_system : 'Arquivo CSV',
-      csv_text,
+      source_system: typeof source_system === 'string' ? source_system : 'Planilha CSV/XLSX',
+      csv_text: typeof csv_text === 'string' ? csv_text : undefined,
+      file_base64: typeof file_base64 === 'string' ? file_base64 : undefined,
     });
     res.status(201).json(result);
   } catch (err) {
@@ -198,6 +207,17 @@ financeRouter.post('/finance/import/commit', requirePermission(PERMISSIONS.FINAN
 financeRouter.get('/finance/import/history', requirePermission(PERMISSIONS.FINANCE_IMPORT), (req: AuthenticatedRequest, res) => {
   const db = getDb();
   res.json({ history: listImportHistory(db, req.companyId!) });
+});
+
+financeRouter.get('/import/template', (req: AuthenticatedRequest, res) => {
+  const rawType = typeof req.query.type === 'string' ? req.query.type : 'financeiro';
+  const type: ImportEntityType =
+    rawType === 'produtos' || rawType === 'fornecedores' ? rawType : 'financeiro';
+  const format = req.query.format === 'xlsx' ? 'xlsx' : 'csv';
+  const tpl = buildImportTemplate(type, format);
+  res.setHeader('Content-Type', tpl.contentType);
+  res.setHeader('Content-Disposition', `attachment; filename="${tpl.filename}"`);
+  res.send(tpl.buffer);
 });
 
 financeRouter.get('/finance/payables', requirePermission(PERMISSIONS.FINANCE_READ_DETAILED), (req: AuthenticatedRequest, res) => {

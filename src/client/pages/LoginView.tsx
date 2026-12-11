@@ -17,6 +17,7 @@ interface LoginViewProps {
   demoMode: boolean;
   demoCompanies: DemoCompanyHint[];
   onAuthenticated: (user: UserPublic) => void;
+  onRefreshStatus: () => Promise<void>;
   onToast: (type: 'success' | 'warning' | 'error', msg: string) => void;
 }
 
@@ -25,6 +26,7 @@ export function LoginView({
   demoMode,
   demoCompanies,
   onAuthenticated,
+  onRefreshStatus,
   onToast,
 }: LoginViewProps) {
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
@@ -122,7 +124,11 @@ export function LoginView({
       onToast('success', 'Empresa e administrador configurados com sucesso.');
       onAuthenticated(data.user);
     } catch (err) {
-      setErrorMsg((err as Error).message);
+      const msg = (err as Error).message;
+      setErrorMsg(msg);
+      if (msg.toLowerCase().includes('já foi concluído')) {
+        await onRefreshStatus();
+      }
     } finally {
       setLoading(false);
     }
@@ -466,26 +472,37 @@ export function LoginView({
                       <p className="font-semibold text-slate-800">
                         Empresas de demonstração disponíveis:
                       </p>
-                      {demoCompanies.map((dc) => (
-                        <div
-                          key={dc.id}
-                          className="flex items-center justify-between gap-2 py-1 border-b border-slate-100 last:border-none"
-                        >
-                          <span>
-                            {dc.trade_name} ·{' '}
-                            <span className="font-mono text-slate-500">{dc.cnpj_formatted}</span>
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setLoginCnpj(dc.cnpj_formatted)}
-                            className="text-blue-700 font-medium hover:underline whitespace-nowrap shrink-0"
+                      {demoCompanies.map((dc) => {
+                        const demoUser = dc.modality === 'finance_only' ? 'admin_fin' : 'admin';
+                        return (
+                          <div
+                            key={dc.id}
+                            className="flex items-center justify-between gap-2 py-1 border-b border-slate-100 last:border-none"
                           >
-                            {dc.modality === 'finance_only'
-                              ? 'Somente Financeiro'
-                              : 'Gestão Integrada'}
-                          </button>
-                        </div>
-                      ))}
+                            <span>
+                              {dc.trade_name} ·{' '}
+                              <span className="font-mono text-slate-500">{dc.cnpj_formatted}</span>{' '}
+                              <span className="text-slate-400">
+                                (usuário: <span className="font-mono text-slate-600">{demoUser}</span>)
+                              </span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setLoginCnpj(dc.cnpj_formatted);
+                                if (!username.trim() || username === 'admin' || username === 'admin_fin') {
+                                  setUsername(demoUser);
+                                }
+                              }}
+                              className="text-blue-700 font-medium hover:underline whitespace-nowrap shrink-0"
+                            >
+                              {dc.modality === 'finance_only'
+                                ? 'Somente Financeiro'
+                                : 'Gestão Integrada'}
+                            </button>
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </form>

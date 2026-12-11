@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowUpDown,
   Boxes,
+  FileSpreadsheet,
   History,
   Layers,
   PackagePlus,
@@ -14,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { apiRequest } from '../api.ts';
+import { SpreadsheetImportModal } from '../components/SpreadsheetImportModal.tsx';
 import {
   formatCurrency,
   formatDateBR,
@@ -56,6 +58,7 @@ export function InventoryView({
 
   // Modals
   const [productModalOpen, setProductModalOpen] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [lotTargetProduct, setLotTargetProduct] = useState<Product | null>(null);
   const [lossTarget, setLossTarget] = useState<{ product: Product; lot: ProductLot } | null>(null);
@@ -363,14 +366,24 @@ export function InventoryView({
         </div>
 
         {canEditProducts && (
-          <button
-            type="button"
-            onClick={openNewProductModal}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold whitespace-nowrap shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            Novo Produto
-          </button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setImportModalOpen(true)}
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-semibold whitespace-nowrap shrink-0"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              Importar CSV / XLSX
+            </button>
+            <button
+              type="button"
+              onClick={openNewProductModal}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold whitespace-nowrap shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              Novo Produto
+            </button>
+          </div>
         )}
       </div>
 
@@ -1104,6 +1117,15 @@ export function InventoryView({
             </div>
           </form>
         </div>
+      )}
+
+      {importModalOpen && (
+        <SpreadsheetImportModal
+          entityType="produtos"
+          onClose={() => setImportModalOpen(false)}
+          onImported={loadData}
+          onToast={onToast}
+        />
       )}
     </div>
   );

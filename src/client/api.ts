@@ -25,18 +25,26 @@ export function setUnauthorizedHandler(cb: () => void): void {
   onUnauthorizedCallback = cb;
 }
 
+const PUBLIC_AUTH_PATHS = new Set([
+  '/api/auth/status',
+  '/api/auth/login',
+  '/api/auth/bootstrap-admin',
+  '/api/auth/register-company',
+]);
+
 export async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
+  const isPublicAuth = PUBLIC_AUTH_PATHS.has(path);
   const headers = new Headers(options.headers || {});
   if (!headers.has('Content-Type') && options.body && typeof options.body === 'string') {
     headers.set('Content-Type', 'application/json');
   }
-  if (inMemoryToken) {
+  if (!isPublicAuth && inMemoryToken) {
     headers.set('Authorization', `Bearer ${inMemoryToken}`);
   }
-  if (currentCompanyId !== null) {
+  if (!isPublicAuth && currentCompanyId !== null) {
     headers.set('x-company-id', String(currentCompanyId));
   }
 
@@ -45,12 +53,7 @@ export async function apiRequest<T>(
     headers,
   });
 
-  if (
-    res.status === 401 &&
-    path !== '/api/auth/login' &&
-    path !== '/api/auth/bootstrap-admin' &&
-    path !== '/api/auth/register-company'
-  ) {
+  if (res.status === 401 && !isPublicAuth) {
     inMemoryToken = null;
     currentCompanyId = null;
     if (onUnauthorizedCallback) onUnauthorizedCallback();

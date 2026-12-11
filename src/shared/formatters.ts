@@ -75,10 +75,16 @@ export function parseMoneyInputToCents(input: string | number): number {
 }
 
 export function parseQtyInputToMilli(input: string | number, allowsFraction: boolean): number {
-  const num =
-    typeof input === 'number'
-      ? input
-      : Number(String(input).trim().replace(/\./g, '').replace(',', '.'));
+  let num: number;
+  if (typeof input === 'number') {
+    num = input;
+  } else {
+    const cleaned = String(input).trim().replace(/\s/g, '');
+    const normalized = cleaned.includes(',')
+      ? cleaned.replace(/\./g, '').replace(',', '.')
+      : cleaned;
+    num = Number(normalized);
+  }
   if (!Number.isFinite(num) || num <= 0) return 0;
   const milli = Math.round(num * 1000);
   if (!allowsFraction) {

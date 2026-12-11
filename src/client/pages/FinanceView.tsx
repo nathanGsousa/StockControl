@@ -11,7 +11,7 @@ import {
   TrendingUp,
   Upload,
 } from 'lucide-react';
-import { apiRequest } from '../api.ts';
+import { apiRequest, downloadAuthenticatedFile } from '../api.ts';
 import {
   formatCurrency,
   formatDateBR,
@@ -59,12 +59,6 @@ const ORIGIN_LABELS: Record<TransactionOrigin, string> = {
 function fmtNullable(val: number | null): string {
   return val === null ? 'Não disponível' : formatCurrency(val);
 }
-
-const SAMPLE_CSV = [
-  'referencia;data;tipo;descricao;categoria;forma_pagamento;valor;desconto;taxa;cmv;imposto',
-  `EXT-${todayIsoDate().replace(/-/g, '')}-01;${todayIsoDate()};venda_externa;Pedido Loja Virtual #101;Vendas Externas;PIX;250,00;0,00;0,00;135,00;10,00`,
-  `DESP-${todayIsoDate().replace(/-/g, '')}-01;${todayIsoDate()};despesa;Frete Entrega Terceirizada;Operacional;PIX;45,00;0,00;0,00;;`,
-].join('\n');
 
 export function FinanceView({
   user,
@@ -155,10 +149,11 @@ export function FinanceView({
   const [estTaxVal, setEstTaxVal] = useState('');
   const [estDate, setEstDate] = useState(todayIsoDate());
 
-  // CSV Import State
-  const [csvFilename, setCsvFilename] = useState('importacao_manual.csv');
-  const [csvSourceSystem, setCsvSourceSystem] = useState('Planilha / ERP Externo');
+  // CSV / XLSX Import State
+  const [csvFilename, setCsvFilename] = useState('importacao_financeira.xlsx');
+  const [csvSourceSystem, setCsvSourceSystem] = useState('Planilha Excel / ERP Externo');
   const [csvText, setCsvText] = useState('');
+  const [csvFileBase64, setCsvFileBase64] = useState<string | null>(null);
   const [csvPreview, setCsvPreview] = useState<{
     rows: CsvImportPreviewRow[];
     counts: { total: number; valid: number; duplicate: number; error: number };
@@ -403,9 +398,20 @@ export function FinanceView({
     const file = e.target.files?.[0];
     if (!file) return;
     setCsvFilename(file.name);
-    const text = await file.text();
-    setCsvText(text);
     setCsvPreview(null);
+    const lower = file.name.toLowerCase();
+    if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        setCsvFileBase64(String(reader.result || ''));
+        setCsvText('');
+      };
+      reader.readAsDataURL(file);
+    } else {
+      const text = await file.text();
+      setCsvFileBase64(null);
+      setCsvText(text);
+    }
     e.target.value = '';
   };
 
@@ -416,7 +422,11 @@ export function FinanceView({
         counts: { total: number; valid: number; duplicate: number; error: number };
       }>('/api/finance/import/preview', {
         method: 'POST',
-        body: JSON.stringify({ csv_text: csvText }),
+        body: JSON.stringify({
+          filename: csvFilename,
+          csv_text: csvFileBase64 ? undefined : csvText,
+          file_base64: csvFileBase64 || undefined,
+        }),
       });
       setCsvPreview(res);
       onToast(
@@ -437,7 +447,8 @@ export function FinanceView({
         body: JSON.stringify({
           filename: csvFilename,
           source_system: csvSourceSystem,
-          csv_text: csvText,
+          csv_text: csvFileBase64 ? undefined : csvText,
+          file_base64: csvFileBase64 || undefined,
         }),
       });
       setCsvPreview(null);
@@ -451,16 +462,15 @@ export function FinanceView({
     }
   };
 
-  const downloadSampleCsv = () => {
-    const blob = new Blob(['\uFEFF' + SAMPLE_CSV], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'modelo-importacao-stockcontrol.csv';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+  const handleDownloadTemplate = async (format: 'csv' | 'xlsx') => {
+    try {
+      await downloadAuthenticatedFile(
+        `/api/import/template?type=financeiro&format=${format}`,
+        `modelo-financeiro-stockcontrol.${format}`,
+      );
+    } catch (err) {
+      onToast('error', (err as Error).message);
+    }
   };
 
   const tabs: { id: FinanceTab; label: string; visible: boolean }[] = [
@@ -470,7 +480,7 @@ export function FinanceView({
     { id: 'pagar', label: 'Contas a Pagar', visible: canDetailed },
     { id: 'receber', label: 'Contas a Receber', visible: canDetailed },
     { id: 'impostos', label: 'Impostos e Margens', visible: true },
-    { id: 'importar', label: 'Importação CSV', visible: canDetailed && canImport },
+    { id: 'importar', label: 'Importação CSV / XLSX', visible: canDetailed && canImport },
   ];
 
   return (
@@ -1372,7 +1382,7 @@ export function FinanceView({
         </div>
       )}
 
-      {/* TAB: IMPORTACAO CSV */}
+      {/* TAB: IMPORTACAO CSV / XLSX */}
       {tab === 'importar' && canDetailed && canImport && (
         <div className="space-y-6">
           <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
@@ -1380,30 +1390,45 @@ export function FinanceView({
               <div>
                 <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
                   <FileSpreadsheet className="w-4 h-4 text-blue-700" />
-                  Importação de Vendas, Receitas e Despesas via CSV
+                  Importação de Vendas, Receitas e Despesas via CSV ou XLSX
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Validação de colunas, pré-visualização antes de gravar e bloqueio automático de
-                  registros duplicados por referência externa
+                  Aceita planilhas Excel (.xlsx, .xls) e arquivos .csv com validação de colunas,
+                  pré-visualização e bloqueio automático de registros duplicados
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={downloadSampleCsv}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
-              >
-                <Download className="w-3.5 h-3.5 text-blue-700" />
-                Baixar Modelo CSV
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleDownloadTemplate('xlsx')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50 text-xs font-medium text-blue-800 hover:bg-blue-100 whitespace-nowrap"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Modelo XLSX
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDownloadTemplate('csv')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                >
+                  <Download className="w-3.5 h-3.5 text-blue-700" />
+                  Modelo CSV
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
               <div>
-                <label className="block font-medium text-slate-700 mb-1">Arquivo CSV</label>
+                <label className="block font-medium text-slate-700 mb-1">Arquivo CSV ou Excel (.xlsx)</label>
                 <label className="flex items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 px-3 py-2 cursor-pointer hover:bg-slate-50">
                   <Upload className="w-4 h-4 text-blue-700" />
                   <span className="truncate">{csvFilename}</span>
-                  <input type="file" accept=".csv,text/csv" onChange={handleCsvFileUpload} className="hidden" />
+                  <input
+                    type="file"
+                    accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                    onChange={handleCsvFileUpload}
+                    className="hidden"
+                  />
                 </label>
               </div>
               <div>
@@ -1419,7 +1444,7 @@ export function FinanceView({
                 <button
                   type="button"
                   onClick={handlePreviewCsv}
-                  disabled={!csvText.trim()}
+                  disabled={!csvText.trim() && !csvFileBase64}
                   className="flex-1 py-2 px-3 rounded-lg border border-blue-600 text-blue-700 font-semibold hover:bg-blue-50 disabled:opacity-50"
                 >
                   Pré-visualizar Dados
@@ -1436,16 +1461,36 @@ export function FinanceView({
               </div>
             </div>
 
-            <textarea
-              rows={5}
-              value={csvText}
-              onChange={(e) => {
-                setCsvText(e.target.value);
-                setCsvPreview(null);
-              }}
-              placeholder="Cole aqui o conteúdo do CSV (separado por ; ou ,) ou selecione o arquivo acima..."
-              className="w-full rounded-lg border border-slate-300 p-3 font-mono text-xs focus:border-blue-600 focus:outline-none"
-            />
+            {csvFileBase64 ? (
+              <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2.5 flex items-center justify-between text-xs text-blue-900">
+                <span>
+                  Planilha Excel carregada: <strong className="font-mono">{csvFilename}</strong>. Clique em
+                  &nbsp;&ldquo;Pré-visualizar Dados&rdquo; para validar as linhas antes de gravar.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCsvFileBase64(null);
+                    setCsvPreview(null);
+                  }}
+                  className="text-blue-700 hover:underline font-medium shrink-0 ml-3"
+                >
+                  Limpar arquivo Excel
+                </button>
+              </div>
+            ) : (
+              <textarea
+                rows={5}
+                value={csvText}
+                onChange={(e) => {
+                  setCsvFileBase64(null);
+                  setCsvText(e.target.value);
+                  setCsvPreview(null);
+                }}
+                placeholder="Cole aqui o conteúdo do CSV (separado por ; ou ,) ou selecione uma planilha .xlsx / .csv acima..."
+                className="w-full rounded-lg border border-slate-300 p-3 font-mono text-xs focus:border-blue-600 focus:outline-none"
+              />
+            )}
 
             {csvPreview && (
               <div className="space-y-3 pt-2 border-t border-slate-200">
@@ -1508,7 +1553,7 @@ export function FinanceView({
           </div>
 
           <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">
-            <h3 className="text-base font-semibold text-slate-900">Histórico de Importações CSV</h3>
+            <h3 className="text-base font-semibold text-slate-900">Histórico de Importações CSV / XLSX</h3>
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>

@@ -208,6 +208,7 @@ export default function App() {
           demoMode={demoMode}
           demoCompanies={demoCompanies}
           onAuthenticated={handleAuthenticated}
+          onRefreshStatus={checkStatus}
           onToast={addToast}
         />
         <ToastContainer

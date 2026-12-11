@@ -5,8 +5,8 @@
 
 Aplicação web responsiva destinada ao gerenciamento integrado de estoque, vendas e finanças de pequenos estabelecimentos comerciais, com suporte multiempresa isolado por **CNPJ** e duas modalidades operacionais configuráveis:
 
-- **Gestão Integrada (`integrated`):** Controle completo de produtos (unidade, peso e volume com precisão em milésimos), lotes com controle de validade (**FEFO** para perecíveis e **FIFO** para não perecíveis), bloqueio automático de lotes vencidos, ponto de venda (PDV) atômico com idempotência, fechamento de caixa físico, gestão financeira, estimativa tributária gerencial e painel analítico.
-- **Gestão Exclusivamente Financeira (`finance_only`):** Voltada a estabelecimentos que já possuem sistema externo de estoque/PDV. Oculta os módulos internos de Estoque/PDV, bloqueia vendas internas no servidor e concentra receitas, despesas, contas a pagar/receber, fluxo de caixa, vendas externas (com CMV e imposto opcionais — sem inventar lucro quando o CMV não é informado), importação de arquivos **CSV** com pré-visualização e bloqueio de duplicidades, além de chaves de API para integração contínua via REST.
+- **Gestão Integrada (`integrated`):** Controle completo de produtos (unidade, peso e volume com precisão em milésimos), importação em lote de produtos, lotes e fornecedores via **CSV e XLSX**, controle de validade (**FEFO** para perecíveis e **FIFO** para não perecíveis), bloqueio automático de lotes vencidos, ponto de venda (PDV) atômico com idempotência, fechamento de caixa físico, gestão financeira, estimativa tributária gerencial e painel analítico.
+- **Gestão Exclusivamente Financeira (`finance_only`):** Voltada a estabelecimentos que já possuem sistema externo de estoque/PDV. Oculta os módulos internos de Estoque/PDV, bloqueia vendas internas no servidor e concentra receitas, despesas, contas a pagar/receber, fluxo de caixa, vendas externas (com CMV e imposto opcionais — sem inventar lucro quando o CMV não é informado), importação de planilhas **CSV e XLSX** com pré-visualização, modelos baixáveis e bloqueio de duplicidades, além de chaves de API para integração contínua via REST.
 
 ---
 
@@ -32,9 +32,9 @@ O banco SQLite organiza todas as operações por `company_id` nas tabelas princi
 ## 3. Principais Endpoints da API
 
 - **Autenticação e Empresas:** `/api/auth/status`, `/api/auth/bootstrap-admin`, `/api/auth/register-company`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/me`, `/api/auth/switch-company`, `/api/auth/change-password`
-- **Estoque (`integrated`):** `/api/products` (`GET`, `POST`, `PUT`, `DELETE` apenas sem histórico), `/api/lots`, `/api/stock-losses`, `/api/stock-movements`, `/api/categories`, `/api/suppliers`
+- **Estoque (`integrated`):** `/api/products` (`GET`, `POST`, `PUT`, `DELETE` apenas sem histórico), `/api/products/import/preview`, `/api/products/import/commit`, `/api/lots`, `/api/stock-losses`, `/api/stock-movements`, `/api/categories`, `/api/suppliers`, `/api/suppliers/import/preview`, `/api/suppliers/import/commit`
 - **PDV e Caixa:** `/api/payment-methods`, `/api/cash-sessions`, `/api/sales`, `/api/sales/:id/cancel`
-- **Finanças, CSV e Tributos:** `/api/dashboard`, `/api/finance/summary`, `/api/finance/transactions`, `/api/finance/revenues`, `/api/finance/expenses`, `/api/finance/external-sales`, `/api/finance/payables`, `/api/finance/receivables`, `/api/finance/margins`, `/api/finance/import/preview`, `/api/finance/import/commit`, `/api/finance/import/history`, `/api/taxes`, `/api/taxes/estimates`, `/api/taxes/rules`, `/api/reports/export`
+- **Finanças, Planilhas e Tributos:** `/api/dashboard`, `/api/finance/summary`, `/api/finance/transactions`, `/api/finance/revenues`, `/api/finance/expenses`, `/api/finance/external-sales`, `/api/finance/payables`, `/api/finance/receivables`, `/api/finance/margins`, `/api/finance/import/preview`, `/api/finance/import/commit`, `/api/finance/import/history`, `/api/import/template`, `/api/taxes`, `/api/taxes/estimates`, `/api/taxes/rules`, `/api/reports/export`
 - **Integração Externa (API Key):** `POST /api/integrations/external-sales` (autenticado via cabeçalho `X-API-Key`)
 - **Administração e Backups:** `/api/users`, `/api/roles`, `/api/settings`, `/api/integrations`, `/api/audit-logs`, `/api/backups`, `/api/demo/purge`
 

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { getDb, runInImmediateTransaction } from '../db/connection.ts';
-import { requireAuth, requirePermission, type AuthenticatedRequest } from '../middleware/auth.ts';
+import { requireAuth, requireModality, requirePermission, type AuthenticatedRequest } from '../middleware/auth.ts';
 import {
   addProductLot,
   BusinessError,
@@ -11,6 +11,12 @@ import {
   registerStockLoss,
   updateProduct,
 } from '../services/inventoryService.ts';
+import {
+  commitProductsImport,
+  commitSuppliersImport,
+  previewProductsImport,
+  previewSuppliersImport,
+} from '../services/importService.ts';
 import { logAudit } from '../services/auditService.ts';
 import { PERMISSIONS } from '../../shared/permissions.ts';
 
@@ -61,6 +67,58 @@ inventoryRouter.delete('/products/:id', requirePermission(PERMISSIONS.PRODUCTS_D
     res.status(status).json({ error: (err as Error).message });
   }
 });
+
+inventoryRouter.post(
+  '/products/import/preview',
+  requireModality('integrated'),
+  requirePermission(PERMISSIONS.PRODUCTS_WRITE),
+  (req: AuthenticatedRequest, res) => {
+    try {
+      const db = getDb();
+      const { csv_text, file_base64, filename } = req.body || {};
+      if (typeof csv_text !== 'string' && typeof file_base64 !== 'string') {
+        res.status(400).json({ error: 'Envie um arquivo CSV/XLSX ou conteúdo CSV para pré-visualização.' });
+        return;
+      }
+      res.json(
+        previewProductsImport(db, req.companyId!, {
+          csv_text: typeof csv_text === 'string' ? csv_text : undefined,
+          file_base64: typeof file_base64 === 'string' ? file_base64 : undefined,
+          filename: typeof filename === 'string' ? filename : undefined,
+        }),
+      );
+    } catch (err) {
+      const status = err instanceof BusinessError ? err.status : 400;
+      res.status(status).json({ error: (err as Error).message });
+    }
+  },
+);
+
+inventoryRouter.post(
+  '/products/import/commit',
+  requireModality('integrated'),
+  requirePermission(PERMISSIONS.PRODUCTS_WRITE),
+  (req: AuthenticatedRequest, res) => {
+    try {
+      const db = getDb();
+      const { csv_text, file_base64, filename, source_system } = req.body || {};
+      if (typeof csv_text !== 'string' && typeof file_base64 !== 'string') {
+        res.status(400).json({ error: 'Envie um arquivo CSV/XLSX ou conteúdo CSV para importação.' });
+        return;
+      }
+      const result = commitProductsImport(db, req.user!, {
+        csv_text: typeof csv_text === 'string' ? csv_text : undefined,
+        file_base64: typeof file_base64 === 'string' ? file_base64 : undefined,
+        filename: typeof filename === 'string' ? filename : 'produtos.xlsx',
+        source_system: typeof source_system === 'string' ? source_system : 'Estoque (Planilha)',
+      });
+      res.status(201).json(result);
+    } catch (err) {
+      const status = err instanceof BusinessError ? err.status : 400;
+      res.status(status).json({ error: (err as Error).message });
+    }
+  },
+);
 
 inventoryRouter.post('/lots', requirePermission(PERMISSIONS.LOTS_ENTRY), (req: AuthenticatedRequest, res) => {
   try {
@@ -226,3 +284,53 @@ inventoryRouter.put('/suppliers/:id', requirePermission(PERMISSIONS.SUPPLIERS_WR
     supplier: { ...updated, active: updated.active === 1, is_demo: updated.is_demo === 1 },
   });
 });
+
+inventoryRouter.post(
+  '/suppliers/import/preview',
+  requirePermission(PERMISSIONS.SUPPLIERS_WRITE),
+  (req: AuthenticatedRequest, res) => {
+    try {
+      const db = getDb();
+      const { csv_text, file_base64, filename } = req.body || {};
+      if (typeof csv_text !== 'string' && typeof file_base64 !== 'string') {
+        res.status(400).json({ error: 'Envie um arquivo CSV/XLSX ou conteúdo CSV para pré-visualização.' });
+        return;
+      }
+      res.json(
+        previewSuppliersImport(db, req.companyId!, {
+          csv_text: typeof csv_text === 'string' ? csv_text : undefined,
+          file_base64: typeof file_base64 === 'string' ? file_base64 : undefined,
+          filename: typeof filename === 'string' ? filename : undefined,
+        }),
+      );
+    } catch (err) {
+      const status = err instanceof BusinessError ? err.status : 400;
+      res.status(status).json({ error: (err as Error).message });
+    }
+  },
+);
+
+inventoryRouter.post(
+  '/suppliers/import/commit',
+  requirePermission(PERMISSIONS.SUPPLIERS_WRITE),
+  (req: AuthenticatedRequest, res) => {
+    try {
+      const db = getDb();
+      const { csv_text, file_base64, filename, source_system } = req.body || {};
+      if (typeof csv_text !== 'string' && typeof file_base64 !== 'string') {
+        res.status(400).json({ error: 'Envie um arquivo CSV/XLSX ou conteúdo CSV para importação.' });
+        return;
+      }
+      const result = commitSuppliersImport(db, req.user!, {
+        csv_text: typeof csv_text === 'string' ? csv_text : undefined,
+        file_base64: typeof file_base64 === 'string' ? file_base64 : undefined,
+        filename: typeof filename === 'string' ? filename : 'fornecedores.xlsx',
+        source_system: typeof source_system === 'string' ? source_system : 'Fornecedores (Planilha)',
+      });
+      res.status(201).json(result);
+    } catch (err) {
+      const status = err instanceof BusinessError ? err.status : 400;
+      res.status(status).json({ error: (err as Error).message });
+    }
+  },
+);

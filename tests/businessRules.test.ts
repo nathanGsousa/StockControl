@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Server } from 'node:http';
+import * as XLSX from 'xlsx';
 import { createApp } from '../src/server/app.ts';
 import { closeDb, getDb } from '../src/server/db/connection.ts';
 import { createConsistentBackup } from '../src/server/services/backupService.ts';
@@ -887,4 +888,201 @@ test('12. Backup consistente, limpeza de dados fictícios por empresa e persist�
     txPersistedB.data.transactions.some((t) => t.external_ref === 'API-SYNC-9001'),
     true,
   );
+
+  adminToken = reloginA.data.token;
+  financeOnlyToken = reloginB.data.token;
+});
+
+test('13. Importação via XLSX para Produtos/Lotes, Fornecedores, Financeiro e Modelos baixáveis', async () => {
+  // 1. Download de modelos XLSX e CSV autenticados
+  const tplXlsxRes = await fetch(`${baseUrl}/api/import/template?type=produtos&format=xlsx`, {
+    headers: { Authorization: `Bearer ${adminToken}` },
+  });
+  assert.equal(tplXlsxRes.status, 200);
+  const tplXlsxBuf = Buffer.from(await tplXlsxRes.arrayBuffer());
+  assert.equal(tplXlsxBuf[0], 0x50); // ZIP / XLSX 'P'
+  assert.equal(tplXlsxBuf[1], 0x4b); // ZIP / XLSX 'K'
+
+  const tplCsvRes = await fetch(`${baseUrl}/api/import/template?type=fornecedores&format=csv`, {
+    headers: { Authorization: `Bearer ${adminToken}` },
+  });
+  assert.equal(tplCsvRes.status, 200);
+  const tplCsvText = await tplCsvRes.text();
+  assert.ok(tplCsvText.includes('"nome";"documento";"telefone"'));
+
+  // 2. Planilha XLSX de Produtos e Lotes (Company A - integrated)
+  const expiryFuture = addDaysIsoDate(todayIsoDate(), 45);
+  const prodWb = XLSX.utils.book_new();
+  const prodWs = XLSX.utils.aoa_to_sheet([
+    [
+      'sku',
+      'codigo_barras',
+      'nome',
+      'categoria',
+      'fornecedor',
+      'unidade',
+      'fracionado',
+      'perecivel',
+      'preco_custo',
+      'preco_venda',
+      'estoque_minimo',
+      'lote',
+      'validade',
+      'quantidade',
+      'custo_lote',
+    ],
+    [
+      'XLSX-QUEIJO-01',
+      '7899990001234',
+      'Queijo Minas Artesanal KG',
+      'Queijos Especiais',
+      'Laticínio Serra Verde',
+      'KG',
+      'sim',
+      'sim',
+      32.5,
+      49.9,
+      2.0,
+      'L-QUEIJO-01',
+      expiryFuture,
+      1.5,
+      32.5,
+    ],
+  ]);
+  XLSX.utils.book_append_sheet(prodWb, prodWs, 'Produtos');
+  const prodBase64 = (XLSX.write(prodWb, { type: 'buffer', bookType: 'xlsx' }) as Buffer).toString('base64');
+
+  const prodPreview = await reqJson<{
+    counts: { total: number; valid: number; duplicate: number; error: number };
+    rows: { sku: string; lot_qty_milli: number; status: string }[];
+  }>('/api/products/import/preview', {
+    method: 'POST',
+    token: adminToken,
+    body: JSON.stringify({ filename: 'produtos.xlsx', file_base64: prodBase64 }),
+  });
+  assert.equal(prodPreview.status, 200);
+  assert.equal(prodPreview.data.counts.valid, 1);
+  assert.equal(prodPreview.data.rows[0].lot_qty_milli, 1500);
+
+  const prodCommit = await reqJson<{
+    counts: { imported: number; duplicate: number; error: number };
+  }>('/api/products/import/commit', {
+    method: 'POST',
+    token: adminToken,
+    body: JSON.stringify({
+      filename: 'produtos.xlsx',
+      source_system: 'Planilha Excel',
+      file_base64: prodBase64,
+    }),
+  });
+  assert.equal(prodCommit.status, 201);
+  assert.equal(prodCommit.data.counts.imported, 1);
+
+  const prodsAfter = await reqJson<{
+    products: { sku: string; available_qty_milli: number; category_name: string }[];
+  }>('/api/products', { token: adminToken });
+  const importedProd = prodsAfter.data.products.find((p) => p.sku === 'XLSX-QUEIJO-01');
+  assert.ok(importedProd);
+  assert.equal(importedProd.available_qty_milli, 1500);
+  assert.equal(importedProd.category_name, 'Queijos Especiais');
+
+  // Re-importar o mesmo lote do mesmo SKU deve marcar como duplicado
+  const prodRecommit = await reqJson<{
+    counts: { imported: number; duplicate: number };
+  }>('/api/products/import/commit', {
+    method: 'POST',
+    token: adminToken,
+    body: JSON.stringify({ filename: 'produtos.xlsx', file_base64: prodBase64 }),
+  });
+  assert.equal(prodRecommit.status, 201);
+  assert.equal(prodRecommit.data.counts.imported, 0);
+  assert.equal(prodRecommit.data.counts.duplicate, 1);
+
+  // Empresa finance_only NÃO pode importar produtos (409)
+  const prodBlocked = await reqJson<{ error: string }>('/api/products/import/preview', {
+    method: 'POST',
+    token: financeOnlyToken,
+    body: JSON.stringify({ filename: 'produtos.xlsx', file_base64: prodBase64 }),
+  });
+  assert.equal(prodBlocked.status, 409);
+
+  // 3. Planilha XLSX de Fornecedores
+  const supWb = XLSX.utils.book_new();
+  const supWs = XLSX.utils.aoa_to_sheet([
+    ['nome', 'documento', 'telefone', 'email', 'endereco'],
+    ['Distribuidora XLSX Ltda', '60.701.190/0001-04', '(11) 3000-1000', 'compras@xlsx.com.br', 'Rua Teste, 100'],
+  ]);
+  XLSX.utils.book_append_sheet(supWb, supWs, 'Fornecedores');
+  const supBase64 = (XLSX.write(supWb, { type: 'buffer', bookType: 'xlsx' }) as Buffer).toString('base64');
+
+  const supCommit = await reqJson<{ counts: { imported: number; duplicate: number } }>(
+    '/api/suppliers/import/commit',
+    {
+      method: 'POST',
+      token: adminToken,
+      body: JSON.stringify({ filename: 'fornecedores.xlsx', file_base64: supBase64 }),
+    },
+  );
+  assert.equal(supCommit.status, 201);
+  assert.equal(supCommit.data.counts.imported, 1);
+
+  const supDup = await reqJson<{ counts: { imported: number; duplicate: number } }>(
+    '/api/suppliers/import/commit',
+    {
+      method: 'POST',
+      token: adminToken,
+      body: JSON.stringify({ filename: 'fornecedores.xlsx', file_base64: supBase64 }),
+    },
+  );
+  assert.equal(supDup.status, 201);
+  assert.equal(supDup.data.counts.imported, 0);
+  assert.equal(supDup.data.counts.duplicate, 1);
+
+  // 4. Planilha XLSX Financeira (Company B - finance_only)
+  const finWb = XLSX.utils.book_new();
+  const finWs = XLSX.utils.aoa_to_sheet([
+    ['referencia', 'data', 'tipo', 'descricao', 'categoria', 'forma_pagamento', 'valor', 'desconto', 'taxa', 'cmv', 'imposto'],
+    ['XLSX-FIN-01', todayIsoDate(), 'venda_externa', 'Venda Excel B2B', 'Vendas Externas', 'PIX', 320.0, 20.0, 0, 150.0, 12.0],
+    ['XLSX-FIN-02', todayIsoDate(), 'despesa', 'Taxa Plataforma Excel', 'Operacional', 'PIX', 35.5, 0, 0, '', ''],
+  ]);
+  XLSX.utils.book_append_sheet(finWb, finWs, 'Financeiro');
+  const finBase64 = (XLSX.write(finWb, { type: 'buffer', bookType: 'xlsx' }) as Buffer).toString('base64');
+
+  const finPreview = await reqJson<{ counts: { total: number; valid: number; duplicate: number; error: number } }>(
+    '/api/finance/import/preview',
+    {
+      method: 'POST',
+      token: financeOnlyToken,
+      body: JSON.stringify({ filename: 'financeiro.xlsx', file_base64: finBase64 }),
+    },
+  );
+  assert.equal(finPreview.status, 200);
+  assert.equal(finPreview.data.counts.valid, 2);
+
+  const finCommit = await reqJson<{ counts: { imported: number; duplicate: number } }>(
+    '/api/finance/import/commit',
+    {
+      method: 'POST',
+      token: financeOnlyToken,
+      body: JSON.stringify({
+        filename: 'financeiro.xlsx',
+        source_system: 'Excel Financeiro',
+        file_base64: finBase64,
+      }),
+    },
+  );
+  assert.equal(finCommit.status, 201);
+  assert.equal(finCommit.data.counts.imported, 2);
+
+  const finDup = await reqJson<{ counts: { imported: number; duplicate: number } }>(
+    '/api/finance/import/commit',
+    {
+      method: 'POST',
+      token: financeOnlyToken,
+      body: JSON.stringify({ filename: 'financeiro.xlsx', file_base64: finBase64 }),
+    },
+  );
+  assert.equal(finDup.status, 201);
+  assert.equal(finDup.data.counts.imported, 0);
+  assert.equal(finDup.data.counts.duplicate, 2);
 });
