@@ -1,0 +1,6 @@
+{
+  "name": "StockControl",
+  "description": "Sistema integrado de gestão de estoque com lotes e validade FEFO, vendas (PDV), finanças e estimativa tributária para mercearias.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,832 @@
+# Desenvolvimento da aplicação StockControl
+
+## 1. Identificação do projeto
+
+**Grupo responsável:** Grupo 10
+
+**Integrantes:**
+
+- Kayan Marques Barreto;
+- Francivaldo Cabral de Andrade;
+- Gabriele Trajano de Lima;
+- Antônio Gabriel Lima de Oliveira;
+- Letícia Lígia.
+
+**Nome da aplicação:** StockControl.
+
+**Documento de referência:** Especificação de Aplicação Stockcontrol, elaborada pelo Grupo 9 sobre a proposta do Grupo 10.
+
+## 2. Objetivo da aplicação
+
+Desenvolva uma aplicação web responsiva denominada StockControl, destinada ao gerenciamento integrado de estoque, vendas e controle financeiro de mercearias.
+
+A aplicação deverá permitir o cadastro e acompanhamento de mercadorias, controle de prazos de validade, registro de vendas, cálculo estimado de impostos e visualização dos resultados financeiros por meio de um dashboard.
+
+O sistema deverá possuir diferentes níveis de acesso, conforme as responsabilidades dos usuários, garantindo segurança, organização, facilidade de utilização e persistência das informações.
+
+A aplicação também deverá atender empresas que já possuem um sistema próprio de controle de estoque, mas desejam utilizar o StockControl para gerenciar suas informações financeiras, sem precisar substituir o sistema existente.
+
+## 3. Problema a ser solucionado
+
+A falta de integração entre o controle de estoque e a gestão financeira pode dificultar o acompanhamento das mercadorias, das vendas e dos resultados financeiros de pequenos estabelecimentos comerciais.
+
+O controle manual ou realizado por ferramentas desconectadas pode ocasionar:
+
+- Perda de informações;
+- Inconsistências entre vendas e estoque;
+- Dificuldades na identificação de mercadorias próximas do vencimento;
+- Perdas financeiras decorrentes de produtos vencidos;
+- Dificuldades no acompanhamento de receitas e despesas;
+- Falhas no acompanhamento dos impostos;
+- Dificuldades na interpretação dos resultados financeiros.
+
+O StockControl deverá centralizar essas informações e automatizar as principais operações administrativas da mercearia.
+
+## 4. Público-alvo
+
+A aplicação será inicialmente destinada a:
+
+- Proprietários de mercearias;
+- Gestores de pequenos estabelecimentos comerciais;
+- Administradores;
+- Operadores de caixa;
+- Funcionários responsáveis pelo estoque;
+- Empresas que necessitam exclusivamente de gerenciamento financeiro, mesmo utilizando outro sistema de estoque.
+
+A interface deverá considerar usuários com diferentes níveis de familiaridade com tecnologia.
+
+## 5. Arquitetura e tecnologias
+
+Utilize as seguintes tecnologias:
+
+- **Front-end:** React e TypeScript;
+- **Estilização:** Tailwind CSS;
+- **Back-end:** Node.js, Express e TypeScript;
+- **Banco de dados:** SQLite no servidor;
+- **Comunicação:** API REST;
+- **Porta de execução:** 3000;
+- **Autenticação:** usuário e senha com hash seguro utilizando scrypt e sal individual;
+- **Autorização:** controle de acesso baseado em perfis e permissões (RBAC);
+- **Versionamento:** Git e GitHub;
+- **Idioma:** português brasileiro;
+- **Moeda:** Real brasileiro (R$);
+- **Formato de data:** DD/MM/AAAA.
+
+Utilize uma arquitetura monolítica modular, separando as responsabilidades entre interface, rotas, serviços, regras de negócio, autenticação e acesso ao banco de dados.
+
+Não utilize o armazenamento local do navegador como banco de dados principal.
+
+## 6. Cadastro da empresa e modalidades de utilização
+
+Implemente o cadastro da empresa contendo:
+
+- CNPJ;
+- Razão social;
+- Nome fantasia;
+- Endereço;
+- Telefone;
+- E-mail;
+- Regime tributário;
+- Modalidade de utilização.
+
+O CNPJ deverá ser validado e armazenado de forma padronizada, evitando duplicidade de cadastro.
+
+Todos os usuários, produtos, vendas, movimentações financeiras, configurações e demais registros deverão estar associados à empresa correspondente.
+
+O sistema deverá oferecer duas modalidades de utilização.
+
+### 6.1. Gestão integrada
+
+Modalidade destinada às empresas que desejam utilizar o StockControl como sistema principal de gestão.
+
+Funcionalidades disponíveis:
+
+- Controle de estoque;
+- Controle de validade;
+- Cadastro de mercadorias;
+- Registro de vendas;
+- Gerenciamento financeiro;
+- Cálculo estimado de impostos;
+- Dashboard de resultados.
+
+Nessa modalidade, as vendas realizadas deverão atualizar automaticamente o estoque e o financeiro.
+
+### 6.2. Gestão exclusivamente financeira
+
+Modalidade destinada às empresas que já utilizam outro sistema de gerenciamento de estoque.
+
+Deverá permitir:
+
+- Utilizar o mesmo CNPJ cadastrado em outro sistema;
+- Registrar receitas e despesas;
+- Registrar informações financeiras provenientes de vendas externas;
+- Controlar contas a pagar e a receber;
+- Acompanhar o fluxo de caixa;
+- Visualizar resultados financeiros;
+- Consultar indicadores e relatórios financeiros;
+- Importar movimentações financeiras por arquivos CSV;
+- Identificar a origem das movimentações;
+- Evitar a duplicação de registros importados.
+
+Nessa modalidade, não deverá ser obrigatório cadastrar produtos, lotes ou quantidades de estoque para utilizar o módulo financeiro.
+
+Os registros de vendas provenientes de sistemas externos não deverão movimentar o estoque interno do StockControl automaticamente.
+
+Disponibilize uma estrutura preparada para futuras integrações por API com outros sistemas, sem simular conexões externas inexistentes.
+
+O administrador deverá poder configurar a modalidade de utilização da empresa, preservando o histórico dos registros existentes.
+
+## 7. Requisitos funcionais
+
+Implemente integralmente os nove requisitos funcionais definidos no documento de especificação.
+
+### F1 — Gerenciamento de usuários e autenticação
+
+O sistema deverá permitir:
+
+- Cadastro de usuários;
+- Login e logout;
+- Alteração de senha;
+- Cadastro seguro do primeiro administrador;
+- Ativação e inativação de usuários;
+- Vinculação dos usuários à empresa;
+- Diferenciação dos níveis de acesso;
+- Controle de sessões;
+- Restrição de funcionalidades conforme o perfil.
+
+Nenhum usuário deverá ter acesso aos dados de uma empresa à qual não esteja vinculado.
+
+### F2 — Gerenciamento de estoque
+
+O módulo de estoque deverá permitir:
+
+- Cadastrar produtos e mercadorias;
+- Consultar produtos cadastrados;
+- Editar informações dos produtos;
+- Excluir produtos sem histórico ou inativar produtos que possuam movimentações;
+- Registrar entradas e saídas de mercadorias;
+- Atualizar automaticamente as quantidades disponíveis;
+- Consultar o histórico de movimentações;
+- Identificar produtos com estoque insuficiente;
+- Registrar perdas e avarias;
+- Cadastrar categorias e fornecedores;
+- Definir quantidade mínima de estoque.
+
+Cada produto deverá possuir os seguintes campos:
+
+- Código interno;
+- Código de barras, quando disponível;
+- Nome;
+- Descrição;
+- Categoria;
+- Fornecedor, quando aplicável;
+- Unidade de medida;
+- Quantidade disponível;
+- Estoque mínimo;
+- Preço de compra;
+- Preço de venda;
+- Informações tributárias;
+- Controle de validade, quando aplicável;
+- Situação: ativo ou inativo.
+
+Permita o cadastro de produtos comercializados por unidade, peso ou volume, incluindo quantidades fracionadas.
+
+### F3 — Controle de validade dos produtos
+
+Implemente o controle de validade por lote.
+
+Cada lote deverá possuir:
+
+- Produto associado;
+- Identificação do lote;
+- Data de entrada;
+- Data de validade, quando aplicável;
+- Quantidade inicial;
+- Quantidade disponível;
+- Custo unitário;
+- Fornecedor, quando aplicável.
+
+O sistema deverá:
+
+- Identificar produtos próximos do vencimento;
+- Identificar produtos vencidos;
+- Emitir alertas de validade;
+- Permitir configurar a antecedência dos alertas;
+- Impedir a comercialização de produtos vencidos;
+- Registrar perdas por vencimento;
+- Permitir mercadorias sem prazo de validade.
+
+Utilize o método FEFO (First Expired, First Out) para produtos com validade, priorizando a saída dos lotes que vencem primeiro.
+
+Para produtos sem validade, utilize o método FIFO (First In, First Out), priorizando os lotes mais antigos.
+
+### F4 — Controle de vendas
+
+Desenvolva uma interface de ponto de venda (PDV) simples e eficiente.
+
+O sistema deverá permitir:
+
+- Pesquisar produtos pelo nome ou código de barras;
+- Adicionar produtos ao carrinho;
+- Informar quantidades;
+- Calcular automaticamente subtotais e valores totais;
+- Aplicar descontos conforme as permissões;
+- Registrar a forma de pagamento;
+- Calcular o troco;
+- Confirmar vendas;
+- Emitir comprovante não fiscal;
+- Consultar o histórico de vendas;
+- Cancelar vendas mediante autorização;
+- Identificar o operador responsável pela venda.
+
+Disponibilize inicialmente as formas de pagamento:
+
+- Dinheiro;
+- Pix;
+- Cartão de crédito;
+- Cartão de débito.
+
+Toda venda interna confirmada deverá:
+
+1. Validar a disponibilidade das mercadorias.
+2. Verificar a validade dos lotes.
+3. Registrar a venda e seus respectivos itens.
+4. Atualizar automaticamente o estoque.
+5. Registrar a movimentação financeira ou o recebível correspondente.
+6. Calcular os impostos estimados.
+7. Atualizar os indicadores do dashboard.
+8. Registrar a operação na auditoria.
+
+Essas operações deverão ocorrer em uma única transação no banco de dados.
+
+Implemente mecanismos de prevenção de vendas duplicadas e controle de concorrência entre operadores.
+
+### F5 — Gerenciamento financeiro
+
+Desenvolva um módulo financeiro que funcione tanto na modalidade integrada quanto na modalidade exclusivamente financeira.
+
+O sistema deverá permitir:
+
+- Registrar receitas;
+- Registrar despesas;
+- Consultar entradas e saídas financeiras;
+- Controlar contas a pagar;
+- Controlar contas a receber;
+- Acompanhar o fluxo de caixa;
+- Consultar movimentações por período;
+- Identificar despesas operacionais;
+- Realizar abertura e fechamento de caixa;
+- Registrar suprimentos e sangrias;
+- Controlar taxas e prazos de recebimento dos cartões;
+- Acompanhar resultados financeiros;
+- Gerar relatórios;
+- Exportar informações em CSV e PDF.
+
+Cada movimentação financeira deverá apresentar:
+
+- Descrição;
+- Categoria;
+- Tipo de movimentação;
+- Valor;
+- Data da operação;
+- Data de vencimento, quando aplicável;
+- Data de pagamento ou recebimento;
+- Forma de pagamento;
+- Situação;
+- Origem da movimentação;
+- Usuário responsável;
+- Empresa vinculada.
+
+Diferencie os seguintes indicadores:
+
+- Faturamento bruto;
+- Descontos comerciais;
+- Faturamento após descontos;
+- Receitas efetivamente recebidas;
+- Despesas;
+- Custo das mercadorias vendidas (CMV);
+- Lucro bruto;
+- Impostos estimados;
+- Perdas de estoque;
+- Resultado líquido estimado;
+- Margem de lucro;
+- Fluxo de caixa;
+- Saldo financeiro.
+
+Utilize as seguintes fórmulas gerenciais:
+
+**Faturamento bruto = Soma dos valores das vendas antes dos descontos e estornos.**
+
+**Faturamento após descontos e estornos = Faturamento bruto − Descontos − Estornos do período.**
+
+**Lucro bruto = Faturamento após descontos e estornos − CMV ajustado.**
+
+**Resultado líquido estimado = Lucro bruto + Outras receitas − Despesas operacionais − Impostos estimados − Taxas financeiras − Perdas de estoque.**
+
+**Fluxo de caixa = Entradas efetivamente recebidas − Saídas efetivamente pagas.**
+
+**Margem líquida estimada = Resultado líquido estimado / Faturamento após descontos e estornos × 100.**
+
+Quando não houver faturamento suficiente para calcular uma margem, apresente o indicador como não disponível.
+
+Não confunda faturamento com recebimento efetivo, lucro com saldo de caixa ou transferências internas com despesas.
+
+Evite a contabilização duplicada de receitas, recebíveis, despesas e impostos.
+
+Na modalidade exclusivamente financeira, permita informar ou importar os custos das mercadorias vendidas. Quando essa informação não estiver disponível, não apresente um lucro bruto ou líquido artificialmente calculado.
+
+### F6 — Cálculo de impostos
+
+Implemente um módulo de estimativa tributária configurável.
+
+O sistema deverá permitir:
+
+- Cadastrar informações tributárias dos produtos;
+- Configurar alíquotas;
+- Associar regras tributárias a produtos ou categorias;
+- Configurar parâmetros conforme o regime tributário;
+- Calcular os impostos estimados incidentes sobre os produtos;
+- Apresentar os valores estimados;
+- Demonstrar o impacto dos impostos nos resultados financeiros;
+- Consultar o histórico das estimativas tributárias.
+
+Utilize inicialmente um modelo configurável de Simples Nacional para a mercearia demonstrativa.
+
+As alíquotas utilizadas deverão ser configuráveis pelo administrador, sem utilizar uma taxa universal fixa para todas as mercadorias.
+
+Preserve as regras, alíquotas e valores aplicados nas transações históricas.
+
+Na modalidade exclusivamente financeira, permita registrar valores tributários provenientes de sistemas externos ou informados pelo administrador.
+
+Todos os resultados deverão ser identificados como estimativas tributárias gerenciais. O sistema não deverá apresentar esses cálculos como apuração fiscal oficial, emissão de documento fiscal ou substituição da orientação contábil.
+
+### F7 — Dashboard de resultados
+
+Desenvolva um painel visual contendo os principais indicadores do estabelecimento.
+
+Na modalidade integrada, apresente:
+
+**Indicadores financeiros:**
+
+- Faturamento;
+- Receitas recebidas;
+- Despesas;
+- Lucro bruto;
+- Resultado líquido estimado;
+- Margem de lucro;
+- Impostos estimados;
+- Saldo financeiro;
+- Contas a pagar;
+- Contas a receber.
+
+**Indicadores de estoque:**
+
+- Total de produtos cadastrados;
+- Valor do estoque a custo de aquisição;
+- Produtos com estoque baixo;
+- Produtos indisponíveis;
+- Produtos próximos do vencimento;
+- Produtos vencidos;
+- Perdas de mercadorias.
+
+**Indicadores de vendas:**
+
+- Total de vendas;
+- Ticket médio;
+- Produtos mais vendidos;
+- Vendas por forma de pagamento;
+- Evolução das vendas.
+
+Disponibilize gráficos de:
+
+- Evolução do faturamento;
+- Receitas e despesas;
+- Fluxo de caixa;
+- Resultado financeiro;
+- Produtos mais vendidos;
+- Distribuição das formas de pagamento;
+- Situação do estoque.
+
+Permita filtros por:
+
+- Dia;
+- Semana;
+- Mês;
+- Trimestre;
+- Ano;
+- Período personalizado.
+
+Na modalidade exclusivamente financeira, apresente os indicadores financeiros disponíveis, ocultando os indicadores de estoque que não possuam fonte de dados.
+
+Todos os indicadores deverão ser calculados a partir das informações reais registradas no banco de dados.
+
+### F8 — Gerenciamento de permissões
+
+Implemente inicialmente dois perfis de acesso.
+
+#### Operador de caixa
+
+Permita:
+
+- Registrar vendas;
+- Consultar produtos;
+- Consultar estoque;
+- Consultar lotes e alertas de validade;
+- Consultar o histórico das próprias vendas;
+- Visualizar resultados financeiros resumidos e autorizados;
+- Abrir e fechar o próprio caixa;
+- Registrar movimentações do próprio caixa;
+- Aplicar descontos dentro do limite autorizado.
+
+Restrinja:
+
+- Gerenciamento de usuários;
+- Alteração de preços;
+- Alteração de regras tributárias;
+- Cancelamento de vendas sem autorização;
+- Exclusão de registros financeiros;
+- Acesso a informações administrativas restritas;
+- Consulta de informações financeiras não autorizadas.
+
+#### Superusuário — Administrador
+
+Permita:
+
+- Acessar todos os módulos habilitados para a empresa;
+- Cadastrar e gerenciar usuários;
+- Configurar permissões;
+- Gerenciar produtos e fornecedores;
+- Gerenciar estoque;
+- Consultar vendas;
+- Autorizar cancelamentos e descontos;
+- Gerenciar receitas e despesas;
+- Consultar relatórios completos;
+- Configurar impostos;
+- Configurar os dados da empresa;
+- Definir a modalidade de utilização;
+- Consultar registros de auditoria;
+- Realizar backups e restaurações.
+
+O controle de permissões deverá ser aplicado obrigatoriamente no servidor, além da interface.
+
+O superusuário será administrador dos dados da própria empresa, não tendo acesso automático aos dados de outras empresas.
+
+### F9 — Integração com controle de estoque existente
+
+Garanta que empresas que já utilizam outros sistemas de estoque possam utilizar o StockControl para gerenciar suas informações financeiras.
+
+Implemente:
+
+- Identificação da empresa pelo CNPJ;
+- Funcionamento independente do módulo financeiro;
+- Registro de vendas provenientes de sistemas externos;
+- Lançamento manual de movimentações;
+- Importação de dados financeiros por CSV;
+- Validação dos dados importados;
+- Pré-visualização dos registros antes da importação;
+- Identificação de registros duplicados;
+- Histórico das importações;
+- Identificação da origem dos registros;
+- Estrutura preparada para futuras integrações via API.
+
+O sistema não deverá obrigar a empresa a abandonar seu sistema de estoque existente.
+
+## 8. Informações de entrada
+
+O sistema deverá aceitar, no mínimo, as seguintes informações:
+
+| Informação | Descrição |
+|---|---|
+| Nome do produto | Identificação da mercadoria. |
+| Quantidade | Quantidade disponível no estoque. |
+| Preço de compra | Valor de aquisição da mercadoria. |
+| Preço de venda | Valor de comercialização. |
+| Data de validade | Data limite de validade, quando aplicável. |
+| Informações tributárias | Parâmetros utilizados nas estimativas tributárias. |
+| Dados da venda | Produtos, quantidades, valores e data da operação. |
+| Movimentações financeiras | Receitas, despesas, pagamentos e recebimentos. |
+| Dados dos usuários | Informações de cadastro, autenticação e permissões. |
+| CNPJ | Identificação da empresa vinculada à aplicação. |
+
+## 9. Interface e experiência do usuário
+
+Desenvolva uma interface moderna, corporativa, intuitiva e responsiva.
+
+Utilize a seguinte identidade visual:
+
+| Elemento | Cor |
+|---|---|
+| Azul escuro | #1E3A8A |
+| Azul principal | #2563EB |
+| Plano de fundo | #F8FAFC |
+| Cartões e tabelas | #FFFFFF |
+| Bordas | #E2E8F0 |
+| Indicadores positivos | #16A34A |
+| Alertas de atenção | #D97706 |
+| Indicadores críticos | #DC2626 |
+
+Organize a aplicação com um menu lateral contendo:
+
+- Dashboard;
+- Vendas;
+- Estoque;
+- Financeiro;
+- Fornecedores;
+- Relatórios;
+- Usuários;
+- Configurações.
+
+Dentro do módulo financeiro, disponibilize as áreas de receitas, despesas, fluxo de caixa, contas a pagar, contas a receber, impostos e importação de dados.
+
+Adapte automaticamente a navegação conforme as permissões do usuário e a modalidade de utilização da empresa.
+
+A interface deverá possuir:
+
+- Cartões de indicadores;
+- Gráficos interativos;
+- Tabelas com pesquisa, filtros e ordenação;
+- Formulários simples;
+- Botões com textos objetivos;
+- Alertas visuais acompanhados de textos;
+- Mensagens de confirmação;
+- Mensagens de erro compreensíveis;
+- Estados de carregamento;
+- Estados vazios;
+- Confirmação para operações sensíveis;
+- Navegação responsiva;
+- Acessibilidade e contraste adequado.
+
+Priorize a agilidade na interface do PDV e a clareza na apresentação dos resultados financeiros.
+
+## 10. Banco de dados
+
+Estruture o SQLite utilizando um modelo relacional contendo, no mínimo, as seguintes entidades:
+
+- companies;
+- company_settings;
+- users;
+- company_users;
+- roles;
+- permissions;
+- role_permissions;
+- user_sessions;
+- products;
+- categories;
+- suppliers;
+- product_lots;
+- stock_movements;
+- sales;
+- sale_items;
+- sale_payments;
+- payment_methods;
+- cash_sessions;
+- cash_movements;
+- financial_transactions;
+- financial_categories;
+- accounts_payable;
+- accounts_receivable;
+- tax_rules;
+- tax_estimates;
+- external_integrations;
+- import_history;
+- audit_logs;
+- schema_migrations.
+
+Utilize:
+
+- Chaves primárias;
+- Chaves estrangeiras;
+- Restrições de integridade;
+- Índices;
+- Transações atômicas;
+- Restrições de unicidade;
+- Migrações versionadas;
+- Exclusão lógica para registros com histórico;
+- Valores monetários armazenados em centavos inteiros;
+- Quantidades fracionadas armazenadas com precisão fixa.
+
+Configure o SQLite com chaves estrangeiras ativadas, modo WAL e caminho de armazenamento persistente.
+
+Garanta que as consultas e operações sejam restritas à empresa vinculada ao usuário autenticado.
+
+O CNPJ deverá identificar a empresa, mas não poderá ser utilizado isoladamente como mecanismo de autenticação ou autorização.
+
+## 11. Segurança dos dados
+
+Implemente:
+
+- Autenticação segura;
+- Hash de senhas com scrypt e sal individual;
+- Sessões com expiração e revogação;
+- Limitação de tentativas de login;
+- Proteção do cadastro inicial do administrador;
+- Controle de acesso por perfil;
+- Isolamento dos dados por empresa;
+- Consultas SQL parametrizadas;
+- Proteção contra SQL Injection;
+- Proteção contra XSS;
+- Validação das entradas no cliente e no servidor;
+- Comunicação HTTPS em produção;
+- Backups periódicos;
+- Restauração segura de backups;
+- Auditoria das operações;
+- Boas práticas de proteção de dados pessoais.
+
+O histórico de auditoria deverá registrar:
+
+- Usuário responsável;
+- Empresa;
+- Tipo de operação;
+- Entidade afetada;
+- Data e horário;
+- Resumo da alteração.
+
+Não exponha senhas, hashes, tokens de autenticação ou outras informações sensíveis na interface ou nos registros de auditoria.
+
+## 12. Regras de funcionamento
+
+Garanta o cumprimento das seguintes regras:
+
+1. Todo produto deverá possuir identificação e informações básicas de controle.
+2. O estoque deverá ser atualizado conforme as entradas e saídas.
+3. O sistema deverá identificar estoques insuficientes ou indisponíveis.
+4. A validade deverá ser registrada quando aplicável.
+5. Produtos vencidos deverão ser identificados e bloqueados para venda.
+6. Nenhuma operação poderá gerar estoque negativo.
+7. Os impostos deverão considerar as regras tributárias cadastradas.
+8. Toda venda interna deverá atualizar automaticamente o estoque e o financeiro.
+9. Vendas externas poderão ser registradas financeiramente sem movimentar o estoque interno.
+10. As movimentações financeiras deverão ser consideradas nos resultados apresentados.
+11. Os indicadores do dashboard deverão acompanhar as movimentações realizadas.
+12. Cada usuário deverá possuir permissões compatíveis com seu perfil.
+13. O administrador deverá possuir acesso às funcionalidades administrativas autorizadas.
+14. O operador de caixa deverá possuir acesso limitado.
+15. Os dados deverão estar associados à empresa correspondente, identificada pelo CNPJ.
+16. O módulo financeiro deverá funcionar independentemente do controle de estoque.
+17. Nenhum registro histórico relevante deverá ser excluído permanentemente.
+18. Uma venda somente poderá ser cancelada uma vez.
+19. Cancelamentos deverão gerar estornos correspondentes, preservando o histórico.
+20. Mercadorias devolvidas deverão ser avaliadas antes de retornar ao estoque disponível.
+21. Os registros importados não poderão gerar duplicidade financeira.
+22. Os dados deverão permanecer armazenados após o encerramento da aplicação.
+23. A interface deverá ser simples e intuitiva.
+24. Todas as regras de negócio deverão ser validadas no servidor.
+
+## 13. Critérios de aceitação obrigatórios
+
+Utilize os 12 critérios de aceitação do documento de especificação como requisitos mínimos para considerar o projeto concluído.
+
+| Código | Critério | Resultado esperado |
+|---|---|---|
+| CA1 | Cadastro de produtos | O produto cadastrado aparece na listagem de estoque. |
+| CA2 | Atualização de estoque | Entradas e saídas atualizam corretamente as quantidades. |
+| CA3 | Controle de validade | Produtos vencidos e próximos do vencimento são identificados e sinalizados. |
+| CA4 | Registro de vendas | A venda interna é armazenada e atualiza automaticamente o estoque. |
+| CA5 | Controle financeiro | Receitas e despesas atualizam os resultados financeiros. |
+| CA6 | Cálculo de impostos | Os impostos estimados são calculados conforme as informações tributárias cadastradas. |
+| CA7 | Dashboard | Os indicadores de estoque, vendas e financeiro são atualizados. |
+| CA8 | Permissões de usuários | Cada perfil acessa exclusivamente as funcionalidades autorizadas. |
+| CA9 | Integração financeira | Uma empresa pode utilizar o financeiro sem substituir seu sistema de estoque existente. |
+| CA10 | Segurança | Usuários não autenticados ou sem autorização não acessam recursos restritos. |
+| CA11 | Facilidade de utilização | As operações são realizadas de maneira simples e intuitiva. |
+| CA12 | Persistência | Produtos, vendas e movimentações permanecem armazenados após o encerramento da aplicação. |
+
+Implemente testes automatizados e testes de interface para verificar esses critérios, quando aplicáveis.
+
+Também realize testes adicionais de:
+
+- Prevenção de vendas duplicadas;
+- Concorrência entre operadores;
+- Bloqueio de estoque negativo;
+- Cancelamentos e estornos;
+- Controle de validade;
+- Precisão dos cálculos financeiros;
+- Importação de registros duplicados;
+- Isolamento de dados entre empresas;
+- Backup e restauração;
+- Persistência após reinicialização.
+
+## 14. Dados de demonstração
+
+Disponibilize uma base de dados fictícia representando uma mercearia completa.
+
+Inclua:
+
+- Uma empresa demonstrativa com gestão integrada;
+- Uma empresa demonstrativa com gestão exclusivamente financeira;
+- Usuários administradores e operadores de caixa;
+- Produtos de diferentes categorias;
+- Fornecedores;
+- Lotes com diferentes datas de validade;
+- Produtos vencidos;
+- Produtos próximos do vencimento;
+- Produtos com estoque baixo;
+- Histórico de vendas;
+- Receitas e despesas;
+- Contas a pagar e a receber;
+- Regras tributárias demonstrativas;
+- Registros financeiros provenientes de um sistema externo fictício.
+
+Os registros deverão ser consistentes entre si, permitindo demonstrar o funcionamento real da aplicação.
+
+Disponibilize uma funcionalidade administrativa segura para remover somente os dados demonstrativos, preservando os dados reais eventualmente cadastrados.
+
+## 15. Etapas de implementação
+
+### Etapa 1 — Estrutura e segurança
+
+- Configurar o projeto;
+- Implementar o banco de dados;
+- Criar migrações;
+- Implementar o cadastro de empresas;
+- Implementar autenticação e permissões;
+- Implementar as modalidades de utilização;
+- Desenvolver a estrutura de navegação.
+
+### Etapa 2 — Estoque e vendas
+
+- Cadastro de produtos;
+- Cadastro de categorias e fornecedores;
+- Controle de estoque;
+- Controle de lotes e validade;
+- Alertas;
+- Ponto de venda;
+- Histórico de vendas;
+- Cancelamentos.
+
+### Etapa 3 — Financeiro e integração
+
+- Receitas e despesas;
+- Fluxo de caixa;
+- Contas a pagar e a receber;
+- Abertura e fechamento de caixa;
+- Estimativas tributárias;
+- Gestão exclusivamente financeira;
+- Importação de informações externas;
+- Prevenção de duplicidades.
+
+### Etapa 4 — Dashboard e relatórios
+
+- Indicadores financeiros;
+- Indicadores de estoque;
+- Indicadores de vendas;
+- Gráficos;
+- Filtros por período;
+- Exportação de relatórios.
+
+### Etapa 5 — Testes e finalização
+
+- Testes dos 12 critérios de aceitação;
+- Testes de segurança;
+- Testes de integração;
+- Testes de persistência;
+- Backup e restauração;
+- Revisão da interface;
+- Correção de erros;
+- Documentação técnica.
+
+## 16. Entregáveis
+
+Ao concluir o desenvolvimento, disponibilize:
+
+- Aplicação web funcional;
+- Código-fonte organizado;
+- Front-end integrado ao back-end;
+- API REST funcional;
+- Banco de dados relacional;
+- Sistema de autenticação;
+- Controle de permissões;
+- Cadastro de empresas;
+- Modalidade de gestão integrada;
+- Modalidade de gestão exclusivamente financeira;
+- Módulos de estoque, vendas e financeiro;
+- Dashboard;
+- Importação e exportação de informações;
+- Dados de demonstração;
+- Testes automatizados;
+- Documentação da API;
+- Documentação das regras de negócio;
+- Modelo do banco de dados;
+- README com instruções de instalação e execução;
+- Matriz de verificação dos 12 critérios de aceitação;
+- Relatório das funcionalidades implementadas e eventuais limitações.
+
+## 17. Instruções finais para o desenvolvimento
+
+Considere o documento de especificação elaborado pelo Grupo 9 como a principal referência funcional da aplicação.
+
+Os nove requisitos funcionais (F1 a F9) e os doze critérios de aceitação (CA1 a CA12) são obrigatórios.
+
+As funcionalidades complementares deverão respeitar esses requisitos, sem comprometer a estabilidade e a simplicidade da aplicação.
+
+Não desenvolva apenas um protótipo visual.
+
+Todos os botões, formulários, filtros, tabelas, gráficos e funcionalidades deverão estar efetivamente integrados ao back-end e ao banco de dados.
+
+Não utilize informações estáticas para simular funcionalidades que deveriam operar com dados reais.
+
+Priorize segurança, integridade dos dados, facilidade de utilização, organização do código e integração entre os módulos.
+
+Caso alguma funcionalidade apresente limitações técnicas no ambiente de execução, documente explicitamente a limitação, sem apresentar funcionalidades incompletas como concluídas.
+
+Atualize o plano de implementação anterior considerando esta especificação e utilize-o como referência para desenvolver o StockControl.
