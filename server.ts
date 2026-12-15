@@ -1,10 +1,26 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
 import { createApp } from './src/server/app.ts';
 import { startPeriodicBackupScheduler } from './src/server/services/backupService.ts';
+
+dotenv.config();
+
+if (!process.env.DEMO_SEED_PASSCODE && process.env.NODE_ENV !== 'production') {
+  for (const envFile of ['.env', '.env.example']) {
+    const fullPath = path.resolve(process.cwd(), envFile);
+    if (fs.existsSync(fullPath)) {
+      const parsed = dotenv.parse(fs.readFileSync(fullPath));
+      const candidate = parsed.ADMIN_INITIAL_PASSCODE?.trim();
+      if (candidate) {
+        process.env.DEMO_SEED_PASSCODE = candidate;
+        break;
+      }
+    }
+  }
+}
 
 async function startServer() {
   const app = createApp();

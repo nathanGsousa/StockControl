@@ -822,9 +822,24 @@ export function listFinancialTransactions(
   options: { type?: 'receita' | 'despesa'; startDate?: string; endDate?: string } = {},
 ): FinancialTransaction[] {
   let sql = `
-    SELECT ft.*, u.full_name AS created_by_name, pm.name AS payment_method_name
+    SELECT ft.*,
+           u.full_name AS created_by_name,
+           u.username AS created_by_username,
+           r.name AS created_by_role_name,
+           r.slug AS created_by_role_slug,
+           su.full_name AS sale_operator_name,
+           su.username AS sale_operator_username,
+           sr.name AS sale_operator_role_name,
+           sr.slug AS sale_operator_role_slug,
+           pm.name AS payment_method_name
     FROM financial_transactions ft
     JOIN users u ON u.id = ft.user_id
+    LEFT JOIN company_users cu ON cu.company_id = ft.company_id AND cu.user_id = ft.user_id
+    LEFT JOIN roles r ON r.id = cu.role_id
+    LEFT JOIN sales s ON s.id = ft.sale_id AND s.company_id = ft.company_id
+    LEFT JOIN users su ON su.id = s.user_id
+    LEFT JOIN company_users scu ON scu.company_id = ft.company_id AND scu.user_id = s.user_id
+    LEFT JOIN roles sr ON sr.id = scu.role_id
     LEFT JOIN payment_methods pm ON pm.id = ft.payment_method_id
     WHERE ft.company_id = ?
   `;
@@ -1247,9 +1262,18 @@ export function payPayable(db: Database.Database, actor: UserPublic, payableId: 
 export function listReceivables(db: Database.Database, companyId: number): AccountReceivable[] {
   return db
     .prepare(
-      `SELECT ar.*, pm.name AS payment_method_name
+      `SELECT ar.*,
+              pm.name AS payment_method_name,
+              su.full_name AS sale_operator_name,
+              su.username AS sale_operator_username,
+              sr.name AS sale_operator_role_name,
+              sr.slug AS sale_operator_role_slug
        FROM accounts_receivable ar
        LEFT JOIN payment_methods pm ON pm.id = ar.payment_method_id
+       LEFT JOIN sales s ON s.id = ar.sale_id AND s.company_id = ar.company_id
+       LEFT JOIN users su ON su.id = s.user_id
+       LEFT JOIN company_users scu ON scu.company_id = ar.company_id AND scu.user_id = s.user_id
+       LEFT JOIN roles sr ON sr.id = scu.role_id
        WHERE ar.company_id = ?
        ORDER BY CASE WHEN ar.status = 'pendente' THEN 0 ELSE 1 END, ar.due_date ASC`,
     )

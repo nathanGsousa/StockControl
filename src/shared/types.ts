@@ -335,6 +335,13 @@ export interface FinancialTransaction {
   import_id: number | null;
   user_id: number;
   created_by_name?: string;
+  created_by_username?: string;
+  created_by_role_name?: string | null;
+  created_by_role_slug?: RoleSlug | null;
+  sale_operator_name?: string | null;
+  sale_operator_username?: string | null;
+  sale_operator_role_name?: string | null;
+  sale_operator_role_slug?: RoleSlug | null;
   is_demo: boolean;
   created_at: string;
 }
@@ -358,6 +365,10 @@ export interface AccountReceivable {
   sale_id: number | null;
   payment_method_id: number | null;
   payment_method_name?: string | null;
+  sale_operator_name?: string | null;
+  sale_operator_username?: string | null;
+  sale_operator_role_name?: string | null;
+  sale_operator_role_slug?: RoleSlug | null;
   description: string;
   gross_amount_cents: number;
   fee_cents: number;

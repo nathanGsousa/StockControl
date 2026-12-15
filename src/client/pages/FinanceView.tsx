@@ -60,6 +60,48 @@ function fmtNullable(val: number | null): string {
   return val === null ? 'Não disponível' : formatCurrency(val);
 }
 
+function renderTransactionResponsible(tx: FinancialTransaction) {
+  const isSaleLinked = tx.sale_id !== null && Boolean(tx.sale_operator_name);
+  const primaryName = isSaleLinked ? tx.sale_operator_name : tx.created_by_name;
+  const primaryUsername = isSaleLinked ? tx.sale_operator_username : tx.created_by_username;
+  const primaryRoleSlug = isSaleLinked ? tx.sale_operator_role_slug : tx.created_by_role_slug;
+  const primaryRoleName = isSaleLinked ? tx.sale_operator_role_name : tx.created_by_role_name;
+
+  const isCashier = primaryRoleSlug === 'cashier';
+  const differentActor =
+    isSaleLinked &&
+    tx.created_by_name &&
+    tx.sale_operator_username &&
+    tx.created_by_username !== tx.sale_operator_username;
+
+  return (
+    <div className="leading-tight">
+      <div className="text-slate-800 font-medium">
+        {primaryName || '—'}
+        {primaryUsername && (
+          <span className="ml-1 font-mono text-[11px] font-normal text-slate-400">
+            @{primaryUsername}
+          </span>
+        )}
+      </div>
+      {primaryRoleName && (
+        <div
+          className={`text-[11px] font-medium ${
+            isCashier ? 'text-blue-700' : 'text-slate-500'
+          }`}
+        >
+          {primaryRoleName}
+        </div>
+      )}
+      {differentActor && (
+        <div className="text-[10px] text-slate-400">
+          Lançado por {tx.created_by_name}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function FinanceView({
   user,
   onToast,
@@ -72,7 +114,7 @@ export function FinanceView({
   const canImport = hasPermission(user.permissions, PERMISSIONS.FINANCE_IMPORT);
   const canConfigTax = hasPermission(user.permissions, PERMISSIONS.TAXES_CONFIGURE);
 
-  const [tab, setTab] = useState<FinanceTab>('receitas');
+  const [tab, setTab] = useState<FinanceTab>(() => (canDetailed ? 'receitas' : 'impostos'));
   const [period, setPeriod] = useState<'monthly' | 'quarter' | 'annual'>('monthly');
   const [summary, setSummary] = useState<FinancialSummary | null>(null);
   const [transactions, setTransactions] = useState<FinancialTransaction[]>([]);
@@ -746,6 +788,7 @@ export function FinanceView({
                     <th className="text-left py-2">Data</th>
                     <th className="text-left py-2">Origem</th>
                     <th className="text-left py-2">Descrição</th>
+                    <th className="text-left py-2">Responsável / Caixa</th>
                     <th className="text-left py-2">Pagamento</th>
                     <th className="text-right py-2">Bruto</th>
                     <th className="text-right py-2">Taxa</th>
@@ -756,7 +799,7 @@ export function FinanceView({
                 <tbody className="divide-y divide-slate-100">
                   {revenues.length === 0 ? (
                     <tr>
-                      <td colSpan={8} className="py-6 text-center text-slate-500">
+                      <td colSpan={9} className="py-6 text-center text-slate-500">
                         Nenhuma receita registrada no período selecionado.
                       </td>
                     </tr>
@@ -775,6 +818,7 @@ export function FinanceView({
                             </span>
                           )}
                         </td>
+                        <td className="py-2">{renderTransactionResponsible(r)}</td>
                         <td className="py-2 text-slate-600">{r.payment_method_name || '—'}</td>
                         <td className="py-2 text-right font-mono tabular-nums text-slate-600">
                           {formatCurrency(r.amount_cents)}
@@ -874,6 +918,7 @@ export function FinanceView({
                     <th className="text-left py-2">Origem</th>
                     <th className="text-left py-2">Categoria</th>
                     <th className="text-left py-2">Descrição</th>
+                    <th className="text-left py-2">Responsável</th>
                     <th className="text-right py-2">Valor</th>
                     <th className="text-right py-2">Status</th>
                   </tr>
@@ -881,7 +926,7 @@ export function FinanceView({
                 <tbody className="divide-y divide-slate-100">
                   {expenses.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-6 text-center text-slate-500">
+                      <td colSpan={7} className="py-6 text-center text-slate-500">
                         Nenhuma despesa registrada no período.
                       </td>
                     </tr>
@@ -894,6 +939,7 @@ export function FinanceView({
                         <td className="py-2 text-slate-600">{ORIGIN_LABELS[ex.origin]}</td>
                         <td className="py-2 text-slate-600">{ex.category}</td>
                         <td className="py-2 text-slate-900">{ex.description}</td>
+                        <td className="py-2">{renderTransactionResponsible(ex)}</td>
                         <td className="py-2 text-right font-mono tabular-nums font-semibold text-red-600">
                           -{formatCurrency(ex.amount_cents)}
                         </td>
@@ -948,6 +994,7 @@ export function FinanceView({
                   <th className="text-left py-2">Origem</th>
                   <th className="text-left py-2">Categoria</th>
                   <th className="text-left py-2">Descrição</th>
+                  <th className="text-left py-2">Responsável / Caixa</th>
                   <th className="text-right py-2">Impacto no Caixa</th>
                 </tr>
               </thead>
@@ -966,6 +1013,7 @@ export function FinanceView({
                       <td className="py-2 text-slate-600">{ORIGIN_LABELS[tx.origin]}</td>
                       <td className="py-2 text-slate-600">{tx.category}</td>
                       <td className="py-2 text-slate-900">{tx.description}</td>
+                      <td className="py-2">{renderTransactionResponsible(tx)}</td>
                       <td
                         className={`py-2 text-right font-mono tabular-nums font-semibold ${
                           signedCents >= 0 ? 'text-emerald-700' : 'text-red-600'
@@ -1107,6 +1155,7 @@ export function FinanceView({
                 <tr className="border-b border-slate-200 text-slate-500">
                   <th className="text-left py-2">Previsão</th>
                   <th className="text-left py-2">Descrição</th>
+                  <th className="text-left py-2">Vendedor / Caixa</th>
                   <th className="text-right py-2">Bruto / Taxa</th>
                   <th className="text-right py-2">Líquido</th>
                   <th className="text-right py-2">Ação</th>
@@ -1117,6 +1166,33 @@ export function FinanceView({
                   <tr key={ar.id} className="hover:bg-slate-50">
                     <td className="py-2.5 font-mono tabular-nums">{formatDateBR(ar.due_date)}</td>
                     <td className="py-2.5 text-slate-900">{ar.description}</td>
+                    <td className="py-2.5">
+                      {ar.sale_operator_name ? (
+                        <div className="leading-tight">
+                          <div className="text-slate-800 font-medium">
+                            {ar.sale_operator_name}
+                            {ar.sale_operator_username && (
+                              <span className="ml-1 font-mono text-[11px] font-normal text-slate-400">
+                                @{ar.sale_operator_username}
+                              </span>
+                            )}
+                          </div>
+                          {ar.sale_operator_role_name && (
+                            <div
+                              className={`text-[11px] font-medium ${
+                                ar.sale_operator_role_slug === 'cashier'
+                                  ? 'text-blue-700'
+                                  : 'text-slate-500'
+                              }`}
+                            >
+                              {ar.sale_operator_role_name}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </td>
                     <td className="py-2.5 text-right font-mono tabular-nums text-slate-500">
                       {formatCurrency(ar.gross_amount_cents)} (-{formatCurrency(ar.fee_cents)})
                     </td>

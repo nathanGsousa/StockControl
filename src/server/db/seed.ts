@@ -48,7 +48,8 @@ export function ensureCoreReferenceData(db: Database.Database): void {
     }
 
     // Optional automatic provisioning via environment passcode
-    const envPass = process.env.ADMIN_INITIAL_PASSCODE?.trim();
+    const envPass =
+      process.env.DEMO_SEED_PASSCODE?.trim() || process.env.ADMIN_INITIAL_PASSCODE?.trim();
     const adminCount = db
       .prepare(
         `SELECT COUNT(*) AS cnt FROM company_users cu JOIN roles r ON r.id = cu.role_id WHERE r.slug = 'admin'`,
@@ -80,7 +81,21 @@ export function ensureCoreReferenceData(db: Database.Database): void {
          VALUES (?, ?, ?, 1, 1, 0)`,
       ).run(companyId, adminId, adminRole.id);
 
-      seedDemoCompaniesData(db, companyId, adminId, null, envPass);
+      const cHash = hashPassword(envPass);
+      const cRes = db
+        .prepare(
+          `INSERT INTO users (username, full_name, password_hash, password_salt, active, is_demo)
+           VALUES ('caixa', 'Operador de Caixa (Demo)', ?, ?, 1, 1)`,
+        )
+        .run(cHash.hash, cHash.salt);
+      const cashierId = Number(cRes.lastInsertRowid);
+
+      db.prepare(
+        `INSERT INTO company_users (company_id, user_id, role_id, active, is_default, is_demo)
+         VALUES (?, ?, ?, 1, 1, 1)`,
+      ).run(companyId, cashierId, cashierRole.id);
+
+      seedDemoCompaniesData(db, companyId, adminId, cashierId, envPass);
     }
   });
 }

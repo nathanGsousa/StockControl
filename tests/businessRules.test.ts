@@ -440,6 +440,29 @@ test('6. Caixa físico (somente espécie), transferência interna sem gerar desp
     sumAfter.data.summary.recebiveis_pendentes_cents >
       sumBefore.data.summary.recebiveis_pendentes_cents,
   );
+
+  // Admin deve conseguir identificar no financeiro qual operador/caixa realizou a venda
+  const recsRes = await reqJson<{
+    receivables: { sale_id: number | null; sale_operator_username?: string | null; sale_operator_role_slug?: string | null }[];
+  }>('/api/finance/receivables', { token: adminToken });
+  const creditRec = recsRes.data.receivables.find((r) => r.sale_id === creditSale.data.sale.id);
+  assert.ok(creditRec);
+  assert.equal(creditRec.sale_operator_username, 'caixa');
+  assert.equal(creditRec.sale_operator_role_slug, 'cashier');
+
+  const txListRes = await reqJson<{
+    transactions: {
+      origin: string;
+      sale_id: number | null;
+      sale_operator_username?: string | null;
+      sale_operator_role_slug?: string | null;
+    }[];
+  }>('/api/finance/transactions?period=monthly', { token: adminToken });
+  const cashierTx = txListRes.data.transactions.find(
+    (t) => t.sale_id !== null && t.sale_operator_username === 'caixa',
+  );
+  assert.ok(cashierTx);
+  assert.equal(cashierTx.sale_operator_role_slug, 'cashier');
 });
 
 test('7. Cancelamento único de venda com avaliação de condição de devolução (íntegra vs avariada)', async () => {
